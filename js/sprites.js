@@ -20,6 +20,9 @@ class Img{constructor(w,h){this.w=w;this.h=h;this.d=new Uint8ClampedArray(w*h*4)
  canvas(){const c=mkc(this.w,this.h),x=c.getContext('2d'),id=x.createImageData(this.w,this.h);id.data.set(this.d);x.putImageData(id,0,0);return c;}}
 const pxc=mkc(PW,PH),px=pxc.getContext('2d');px.imageSmoothingEnabled=false;
 const fogc=mkc(PW,PH),fogx=fogc.getContext('2d');
+// emc：光る物だけを描くもう1枚の絵（にじみの元。glow() と、加算で描く物がここにも描かれる）
+const emc=mkc(PW,PH),emx=emc.getContext('2d');let EMIT=false;
+const emReset=()=>{emx.setTransform(1,0,0,1,0,0);emx.globalAlpha=1;};
 const reflc=mkc(PW,RY),reflx=reflc.getContext('2d'),b0=mkc(240,135),b0x=b0.getContext('2d');
 const b1=mkc(240,135),b1x=b1.getContext('2d'),b2=mkc(120,68),b2x=b2.getContext('2d'),b3=mkc(60,34),b3x=b3.getContext('2d');
 let FX=2,fps=60;
@@ -29,6 +32,7 @@ const GL={};
 function glow(x,y,r,col,a){
  let s=GL[col];if(!s){s=mkc(64,64);const c=s.getContext('2d'),gr=c.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'#ffffff');gr.addColorStop(.18,col);gr.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=gr;c.fillRect(0,0,64,64);GL[col]=s;}
  const o=ctx.globalCompositeOperation,ga=ctx.globalAlpha;ctx.globalCompositeOperation='lighter';ctx.globalAlpha=ga*(a==null?1:a);ctx.drawImage(s,x-r,y-r,r*2,r*2);ctx.globalAlpha=ga;ctx.globalCompositeOperation=o;
+ if(EMIT&&ctx===px){emx.setTransform(px.getTransform());emx.globalAlpha=ga*(a==null?1:a);emx.drawImage(s,x-r,y-r,r*2,r*2);}
 }
 function pool(x,y,r,col,a){ctx.save();ctx.translate(x,y);ctx.scale(1,.26);glow(0,0,r,col,a);ctx.restore();}
 function poly(p,f){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.closePath();ctx.fillStyle=f;ctx.fill();}
@@ -55,7 +59,7 @@ function mechShape(type,ph,w){
   poly([2,-17,27,-18,27,-22,2,-23],f);if(w>.6)em(28,-20,10,'#ffffff');break;
  case 'bomber':{const l2=Math.sin(ph)*3;poly([-14+l2,0,-7+l2,0,-7,-8,-12,-8],f);poly([6-l2,0,13-l2,0,11,-8,6,-8],f);poly([-3-l2,0,4-l2,0,3,-8,-2,-8],f);ctx.translate(0,-bob);
   poly([-16,-8,15,-8,17,-18,-12,-20],f2);poly([-16,-8,15,-8,15,-11.5,-16,-11.5],f);ctx.save();ctx.translate(-2,-18);ctx.rotate(-.75);poly([0,-4.5,22-w*5,-4.5,22-w*5,4.5,0,4.5],f);ctx.restore();em(10,-14.5,5,c);if(w>.6)em(13,-36,13,'#ffe9a8');break;}
- case 'hero':{const sw=Math.sin(ph)*2.5,bz=Math.sin(ph*2+.9)*.9,HR='#b4c6de',HRd='#6f8bb2',SU='#6f86ab',SUd='#455a80',SKN='#d4ab9c',disc=(x,y,r,col)=>{ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=col;ctx.fill();};
+ case 'hero':{const sw=Math.sin(ph)*2.5,bz=Math.sin(ph*2+.9)*.9,HR='#cddaee',HRd='#809cc6',SU='#9fb3d2',SUd='#5d789f',SKN='#e4c0b0',disc=(x,y,r,col)=>{ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=col;ctx.fill();};
   const leg=(hx,fx,boot,ac)=>{const kx=(hx+fx)/2+.8;poly([hx-2.7,-25,hx+2.8,-25,kx+2.3,-12.5,kx-2,-12.5],SKN);poly([kx-2.2,-13.5,kx+2.5,-13.5,fx+1.8,-2,fx+4.2,0,fx-1.5,0,fx-1.3,-3],boot);if(ac)poly([kx-2.2,-14.2,kx+2.5,-14.2,kx+2.4,-12.8,kx-2.1,-12.8],c);};
   poly([-1,-50,-7,-48,-15-sw,-41,-20-sw*1.6,-29,-14-sw,-33,-9,-41,-3,-44],HRd);poly([-1,-51,-6,-49.5,-13-sw,-43,-17-sw*1.4,-33,-12-sw,-37,-7,-44,-2,-46],HR);
   poly([-2.6,-28.6,-3.4,-27,-11-sw*1.2,-19,-14.5-sw*1.8,-11.5,-10-sw*1.2,-17.5,-3,-25.4],S);
@@ -99,7 +103,7 @@ function baseShape(side){const f=BK.A,f2=BK.B,c=BK.C;
 function bake(shape,side,sc,hw,ht,big){
  const cw=Math.ceil(hw*2*sc)+4,ch=Math.ceil(ht*sc)+5,ox=cw>>1,oy=ch-3,c=mkc(cw,ch),x=c.getContext('2d');
  ctx=x;BK=TEAM[side];EM=[];x.translate(ox,oy);x.scale(side*sc,sc);x.lineJoin='round';x.lineCap='round';shape();x.setTransform(1,0,0,1,0,0);
- const d=x.getImageData(0,0,cw,ch).data,idx=new Int8Array(cw*ch).fill(-1),pal=[BK.A,BK.B,BK.C,'#ffffff',BK.S,BK.ink,'#b4c6de','#6f8bb2','#d4ab9c','#6f86ab','#455a80'].map(hex);
+ const d=x.getImageData(0,0,cw,ch).data,idx=new Int8Array(cw*ch).fill(-1),pal=[BK.A,BK.B,BK.C,'#ffffff',BK.S,BK.ink,'#cddaee','#809cc6','#e4c0b0','#9fb3d2','#5d789f'].map(hex);
  for(let i=0;i<cw*ch;i++){if(!(d[i*4+3]>=120))continue;let b=0,bd=1e9;for(let k=0;k<pal.length;k++){const p=pal[k],q=(d[i*4]-p[0])**2+(d[i*4+1]-p[1])**2+(d[i*4+2]-p[2])**2;if(q<bd){bd=q;b=k;}}idx[i]=b;}
  const at=(X,Y)=>X<0||Y<0||X>=cw||Y>=ch?-1:idx[Y*cw+X],out=new Img(cw,ch),ramp=BK.ramp.map(hex),ink=hex(BK.ink),rimT=[],rimL=[],rimR=[];
  for(let Y=0;Y<ch;Y++)for(let X=0;X<cw;X++){const k=at(X,Y);

@@ -1,15 +1,15 @@
 // 鋼 — STEEL MARCH / ゲームの中身：定数、セーブ、ユニットの数値、戦闘、進行、エフェクトの寿命管理
 'use strict';
-const VER='v0.3.3';
+const VER='v0.4.0';
 const W=960,H=540,GY=418,PBX=64,EBX=896,TAU=Math.PI*2;
 const cv=document.getElementById('cv'),mainCtx=cv.getContext('2d');let ctx=mainCtx;
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a);
 
 /* ---------- save ---------- */
-const SK='steelmarch_v1';
+const SK='wedgew00d.steel-march.save.v1',SKO='steelmarch_v1';   // SKO: v0.3.3 までの保存キー（読むだけ）
 let save={cores:0,lv:{guard:0,striker:0,gunner:0,bomber:0,hero:0,base:0,ult:0},cleared:false,best:0};
-try{const s=JSON.parse(localStorage.getItem(SK));if(s&&typeof s==='object'){const lv=Object.assign(save.lv,s.lv||{});Object.assign(save,s);save.lv=lv;}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(SK)||localStorage.getItem(SKO));if(s&&typeof s==='object'){const lv=Object.assign(save.lv,s.lv||{});Object.assign(save,s);save.lv=lv;}}catch(e){}
 function store(){try{localStorage.setItem(SK,JSON.stringify(save));}catch(e){}}
 
 /* ---------- data ---------- */
@@ -48,14 +48,16 @@ function spawn(side,type,mul){
  return e;
 }
 function deploy(type){
- const g=G;if(!g||g.over)return;const d=UD[type];
- if(g.en<d.cost||(g.cds[type]||0)>0||(d.hero&&g.hero))return;
+ const g=G;if(!g||g.over||g.paused)return;const d=UD[type];
+ if(d.hero&&g.hero){hint('ARGUS は出撃中です（出せるのは1体まで）');return;}
+ if((g.cds[type]||0)>0){hint(d.name+'：再出撃まで あと '+Math.ceil(g.cds[type])+' 秒');return;}
+ if(g.en<d.cost){hint('EN が足りません（'+d.name+' まで あと '+Math.ceil(d.cost-g.en)+'）');return;}
  g.en-=d.cost;const e=spawn(1,type);
  if(d.hero){g.hero=e;g.flash=.35;txt(e.x+40,GY-90,'ARGUS 出撃',CP,18);ring(e.x,GY-30,10,420,.6,'#ffffff',4);}
  else g.cds[type]=d.cdn;
 }
-function upGen(){const g=G;if(!g||g.over||g.gen>=5||g.en<genCost())return;g.en-=genCost();g.gen++;txt(PBX+30,GY-120,'GENERATOR Lv'+(g.gen+1),'#ffd24d',14);ring(PBX,GY-60,8,260,.5,'#ffd24d',3);}
-function fireUlt(){const g=G;if(!g||g.over||g.ult<100||g.ultFx)return;g.ult=0;g.ultFx={t:0,done:false};txt(W/2,150,'ORBITAL RAY','#ffd24d',30);}
+function upGen(){const g=G;if(!g||g.over||g.paused)return;if(g.gen>=5){hint('GENERATOR は最大レベルです');return;}if(g.en<genCost()){hint('EN が足りません（GENERATOR の強化まで あと '+Math.ceil(genCost()-g.en)+'）');return;}g.en-=genCost();g.gen++;txt(PBX+30,GY-120,'GENERATOR Lv'+(g.gen+1),'#ffd24d',14);ring(PBX,GY-60,8,260,.5,'#ffd24d',3);}
+function fireUlt(){const g=G;if(!g||g.over||g.paused||g.ultFx)return;if(g.ult<100){hint('ORBITAL RAY：ゲージ '+Math.floor(g.ult)+'%（時間と敵の撃破で溜まります）');return;}g.ult=0;g.ultFx={t:0,done:false};txt(W/2,150,'ORBITAL RAY','#ffd24d',30);}
 
 /* ---------- fx helpers ---------- */
 function part(x,y,n,col,sp,life,sz,g){const P=G.parts;if(P.length>1100)n=Math.ceil(n/4);for(let i=0;i<n;i++){const a=rnd(0,TAU),v=rnd(.15,1)*sp;P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(g?sp*.3:0),l:rnd(.5,1)*life,m:life,col,sz:rnd(.5,1)*(sz||2.5),g:g||0});}}
@@ -69,7 +71,7 @@ function boom(x,y,s,col){part(x,y,16*s,col,220*s,.6,3*s,300);part(x,y,10*s,'#ffe
  G.flashes.push({x,y,r:15*s,l:.3,m:.3});smoke(x,y,Math.ceil(3*s),s);ring(x,y,6,260*s,.4,col,3*s);ring(x,y,2,140*s,.55,'#ffffff',1.5);light(x,y,170*s,col,.4);G.shake=Math.max(G.shake,3*s);}
 
 /* ---------- combat ---------- */
-function hitBase(side,amt){const g=G;if(side>0){if(g.mode!=='stage')return;g.eb.hp-=amt;g.eb.hit=.12;part(EBX-30,GY-rnd(20,110),4,CE,160,.4,2.5,200);}else{g.pb.hp-=amt;g.pb.hit=.12;part(PBX+30,GY-rnd(20,110),4,CP,160,.4,2.5,200);g.shake=Math.max(g.shake,2);}}
+function hitBase(side,amt){const g=G;if(side>0){if(g.mode!=='stage')return;g.eb.hp-=amt;g.eb.hit=.12;part(EBX-30,GY-rnd(20,110),4,CE,160,.4,2.5,200);}else{g.pb.hp-=amt;g.pb.hit=.12;g.alert=1.4;part(PBX+30,GY-rnd(20,110),4,CP,160,.4,2.5,200);g.shake=Math.max(g.shake,2);}}
 function hurt(o,amt,kb){
  if(o.dead)return;const b=Math.ceil(o.hp/o.max*3);o.hp-=amt;o.hit=.09;
  if(!o.d.boss&&!o.d.hero&&(kb||Math.ceil(o.hp/o.max*3)<b))o.kbv=kb||170;
@@ -113,7 +115,7 @@ function waveBuild(){
  if(w>1){g.en=Math.min(cap(),g.en+60);g.score+=w*20;}
 }
 function update(dt){
- const g=G;if(!g)return;
+ const g=G;if(!g||g.paused)return;
  fx(dt);
  if(g.over){g.overT+=dt;if(g.overT>1.8&&!g.shown){g.shown=true;showResult();}return;}
  g.t+=dt;g.en=Math.min(cap(),g.en+rate()*dt);g.ult=Math.min(100,g.ult+1.1*dt);
@@ -150,7 +152,7 @@ function end(res){
  g.reward=c;save.cores+=c;store();
 }
 function fx(dt){
- const g=G;g.shake*=Math.pow(.002,dt);g.flash=Math.max(0,g.flash-dt*1.8);g.pb.hit-=dt;g.eb.hit-=dt;
+ const g=G;g.alert=Math.max(0,(g.alert||0)-dt);g.shake*=Math.pow(.002,dt);g.flash=Math.max(0,g.flash-dt*1.8);g.pb.hit-=dt;g.eb.hit-=dt;
  for(const p of g.parts){p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.g*dt;p.vx*=1-1.6*dt;if(p.g&&p.y>GY+14){p.y=GY+14;p.vy*=-.35;}}
  g.parts=g.parts.filter(p=>p.l>0);
  for(const r of g.rings){r.l-=dt;r.r+=r.vr*dt;r.vr*=1-2.2*dt;}g.rings=g.rings.filter(r=>r.l>0);

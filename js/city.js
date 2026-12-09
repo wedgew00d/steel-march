@@ -40,6 +40,10 @@ const BG=(function(){
  for(let x2=0;x2<PW;x2++){im.set(x2,RY,[58,66,118]);im.set(x2,RY+1,[24,29,62]);}
  return{sky:sk.canvas(),city:im.canvas()};
 })();
+// BGE：街の絵から、光っている画素（窓・ネオン・街灯の灯）だけを抜いた絵。にじみの元に足す
+const BGE=(function(){const c=mkc(PW,PH),x=c.getContext('2d');x.drawImage(BG.city,0,0);const id=x.getImageData(0,0,PW,PH),d=id.data;
+ for(let i=0;i<d.length;i+=4){const y=(i/4/PW)|0,mx=Math.max(d[i],d[i+1],d[i+2]),mn=Math.min(d[i],d[i+1],d[i+2]);if(!(d[i+3]>0&&y<RY&&mx>150&&mx-mn>60))d[i+3]=0;}
+ x.putImageData(id,0,0);for(const w of WINS)x.clearRect(w.x,w.y,2,2);return c;})();
 const BEACON=BLINK.reduce((a,b)=>b.y<a.y?b:a,BLINK[0]||{x:240,y:40});
 const CLOUD=(function(){const im=new Img(640,150),r=mulberry(77);
  for(let i=0;i<20;i++){const cx=r()*640,cy=20+r()*104,L=30+r()*72,hh=2+(r()*5|0);for(let k=-hh;k<=hh;k++){const half=L*Math.sqrt(1-(k/(hh+.5))**2)*(.7+hash2(i,k+50)*.5),off=(hash2(i+9,k+50)*16|0)-8;

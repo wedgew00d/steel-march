@@ -27,6 +27,12 @@ button{font:inherit;color:var(--tx);background:#101a36;border:1px solid #2b3d6e;
 #bar .ug{position:absolute;left:0;bottom:0;top:0;width:0;background:linear-gradient(90deg,#7a4a00,#ffb300);opacity:.45}
 #ov{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(3,5,12,.58);padding:12px;text-align:center;overflow:auto}
 #ov.on{display:flex}
+#ov.top{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#ov.top>*{flex:none}
+.help{max-width:680px;text-align:left;font-size:12px;line-height:1.7;background:rgba(3,5,12,.82);border:1px solid var(--ln);padding:8px 14px 12px}
+.help h3{margin:10px 0 2px;font-size:12px;letter-spacing:.12em;color:var(--c)}
+.help .u{display:grid;grid-template-columns:44px 1fr;gap:4px 10px;align-items:center}
+.help canvas{width:44px;height:36px;image-rendering:pixelated}
 #ov h1{margin:0;font-size:clamp(26px,6vw,54px);letter-spacing:.12em;font-weight:800;color:#fff;text-shadow:0 0 18px var(--c),0 0 40px #0af}
 #ov h1 small{display:block;font-size:.3em;letter-spacing:.5em;color:var(--c);font-weight:500}
 #ov h2{margin:0;font-size:clamp(20px,4vw,34px);letter-spacing:.15em}
